@@ -1,122 +1,99 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { useEffect, useState } from "react";
+import Footer from "./components/Footer";
+import Header from "./components/Header";
+import HomePage from "./pages/HomePage";
+import AboutPage from "./pages/AboutPage";
+import PostsPage from "./pages/PostsPage";
+import PostDetailPage from "./pages/PostDetailPage";
+import NewPostPage from "./pages/NewPostPage";
+import { initialPosts } from "./data/posts";
+import EditPostPage from "./pages/EditPostPage";
 
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+const STORAGE_KEY = 'react-mini-blog-posts'
+function isPostArray(value) {
+    return (
+        Array.isArray(value) &&
+        value.every(
+            (post) =>
+                post !== null &&
+                typeof post === 'object' &&
+                typeof post.id === 'string' &&
+                typeof post.title === 'string' &&
+                typeof post.excerpt === 'string'
+        )
+    )
 }
 
-export default App
+function loadInitialPosts() {
+    const savedPosts = localStorage.getItem(STORAGE_KEY)
+
+    if (!savedPosts) {
+        return initialPosts
+    }
+
+    try {
+        const parsedPost = JSON.parse(savedPosts)
+        return isPostArray(parsedPost) ? parsedPost : initialPosts
+    } catch (error) {
+        throw new Error(error)
+    }
+}
+
+export default function App() {
+    const [posts, setPosts] = useState(loadInitialPosts)
+
+    useEffect(() => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(posts))
+    }, [posts])
+
+    function createPost(postInput) {
+        const newPost = {
+            id: String(Date.now()),
+            title: postInput.title,
+            excerpt: postInput.content.slice(0, 80),
+            content: postInput.content,
+            author: "student"
+        }
+
+        setPosts((currentPosts) => [newPost, ...currentPosts])
+        return newPost
+    }
+
+    function deletePost(id) {
+        setPosts((currentPosts) => {
+            return currentPosts.filter((post) => post.id !== id)
+        })
+    }
+
+    function updatePost(id, postInput) {
+        setPosts((currentPost) =>
+            currentPost.map((post) =>
+                post.id === id
+                    ? {
+                        ...post,
+                        title: postInput.title,
+                        excerpt: postInput.content.slice(0, 80),
+                        content: postInput.content
+                    }
+                    : post
+            ))
+    }
+
+    return (
+        <>
+            <BrowserRouter>
+                <Header />
+                <Routes>
+                    <Route path="/" element={<HomePage></HomePage>}></Route>
+                    <Route path="/about" element={<AboutPage></AboutPage>}></Route>
+                    <Route path="/posts/new" element={<NewPostPage onCreate={createPost}></NewPostPage>}></Route>
+                    <Route path="/posts" element={<PostsPage posts={posts}></PostsPage>}></Route>
+                    <Route path="/posts/:postId" element={<PostDetailPage posts={posts} onDelete={deletePost}></PostDetailPage>}></Route>
+                    <Route path="/posts/:postId/edit" element={<EditPostPage posts={posts} onUpdate={updatePost}></EditPostPage>}></Route>
+                </Routes>
+                <Footer />
+            </BrowserRouter>
+        </>
+    )
+}
